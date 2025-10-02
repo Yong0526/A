@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>情侣厨师挑战 - 第2关</title>
+<style>
+body { margin:0; font-family:"Microsoft YaHei",sans-serif; text-align:center; background:#fff3e0; }
+h2 { color:#d35400; margin-top:10px; font-size:24px; }
+#recipeName { font-size:22px; font-weight:bold; color:#c0392b; margin:10px 0; }
+#timer { font-size:18px; font-weight:bold; color:#27ae60; margin-top:5px; }
+#score { font-size:18px; color:#2c3e50; margin-top:5px; }
+#game { margin:20px auto; width:90%; max-width:420px; }
+.food { display:inline-block; margin:10px; cursor:pointer; transition:0.2s; font-size:50px; }
+.food span { display:block; font-size:16px; margin-top:5px; color:#2c3e50; }
+.food:active { transform:scale(1.2) rotate(-10deg); }
+#msg { font-size:20px; font-weight:bold; color:#e74c3c; min-height:50px; margin-top:10px; }
+@keyframes heartFall {
+  0% {transform: translateY(0px); opacity:1;}
+  100% {transform: translateY(100px); opacity:0;}
+}
+.heart { position:absolute; font-size:28px; animation:heartFall 1s forwards; }
+#dish { font-size:60px; margin-top:20px; display:block; }
+#nextBtn { display:none; margin-top:20px; padding:10px 20px; font-size:18px; background:#27ae60; color:white; border:none; border-radius:10px; cursor:pointer; }
+#nextBtn:hover { background:#2ecc71; }
+</style>
+</head>
+<body>
+<h2>情侣厨师挑战 🍳 第2关</h2>
+<div id="recipeName">菜名：--</div>
+<div id="timer">剩余时间: 30s</div>
+<div id="score">分数: 0</div>
+<div id="game"></div>
+<div id="msg"></div>
+<span id="dish"></span>
+<button id="nextBtn" onclick="goNext()">进入下一关 🎉</button>
+
+<script>
+const recipes=[
+  {name:"番茄炒蛋", ingredients:["番茄","鸡蛋"], dish:"🍳🍅🥚"},
+  {name:"青椒炒牛肉", ingredients:["青椒","牛肉"], dish:"🥩🫑"},
+  {name:"糖醋排骨", ingredients:["排骨","糖","醋"], dish:"🍖🍬🍶"},
+  {name:"麻婆豆腐", ingredients:["豆腐","辣椒","牛肉"], dish:"🍥🌶️🥩"}
+];
+const emojiMap={
+  "番茄":"🍅","鸡蛋":"🥚","牛肉":"🥩","青椒":"🫑",
+  "排骨":"🍖","糖":"🍬","醋":"🍶","豆腐":"🍥","辣椒":"🌶️",
+  "土豆":"🥔","胡萝卜":"🥕","洋葱":"🧅"
+};
+const allIngredients=Object.keys(emojiMap);
+
+let currentRecipe=null;
+let chosen=[];
+let score=0;
+let completedRecipes=0; // 完成菜品计数
+let timeLeft=30;
+let timerInterval=null;
+
+function startGame(){
+  score=0; timeLeft=30; completedRecipes=0;
+  document.getElementById("score").innerText="分数: "+score;
+  document.getElementById("msg").innerText="开始挑战！小朱加油🔥";
+  document.getElementById("dish").innerText="";
+  document.getElementById("nextBtn").style.display="none";
+  startTimer();
+  nextRecipe();
+}
+
+function startTimer(){
+  clearInterval(timerInterval);
+  timerInterval=setInterval(()=>{
+    timeLeft--;
+    document.getElementById("timer").innerText="剩余时间: "+timeLeft+"s";
+    if(timeLeft<=10) document.getElementById("timer").style.color="red";
+    if(timeLeft<=0){
+      clearInterval(timerInterval);
+      document.getElementById("msg").innerText=`⏰ 时间到！总分:${score}`;
+      document.getElementById("game").innerHTML="";
+    }
+  },1000);
+}
+
+function nextRecipe(){
+  currentRecipe=recipes[Math.floor(Math.random()*recipes.length)];
+  chosen=[];
+  document.getElementById("recipeName").innerText=`菜名：${currentRecipe.name}`;
+  document.getElementById("msg").innerText=`准备开始：${currentRecipe.name} 🍴`;
+  document.getElementById("dish").innerText="";
+  renderIngredients();
+}
+
+function renderIngredients(){
+  let container=document.getElementById("game");
+  container.innerHTML="";
+  let choices=[...currentRecipe.ingredients];
+  while(choices.length<6){
+    let ing=allIngredients[Math.floor(Math.random()*allIngredients.length)];
+    if(!choices.includes(ing)) choices.push(ing);
+  }
+  choices.sort(()=>Math.random()-0.5);
+  choices.forEach(ing=>{
+    let div=document.createElement("div");
+    div.className="food";
+    div.innerHTML=`${emojiMap[ing]}<span>${ing}</span>`;
+    div.onclick=()=>chooseIngredient(ing,div);
+    container.appendChild(div);
+  });
+}
+
+function chooseIngredient(ing,el){
+  if(timeLeft<=0) return;
+  if(chosen.includes(ing)){
+    document.getElementById("msg").innerText="你已经点过这个啦 🙈";
+    return;
+  }
+  chosen.push(ing);
+  if(currentRecipe.ingredients.includes(ing)){
+    score+=10;
+    document.getElementById("score").innerText="分数: "+score;
+    document.getElementById("msg").innerText="✅ 选对啦！小杨说：厉害呀厨神 👩‍🍳";
+    showHeart(el);
+  } else {
+    score-=5;
+    document.getElementById("score").innerText="分数: "+score;
+    document.getElementById("msg").innerText="❌ 选错了！小朱：我好像黑暗料理王 😂";
+    el.innerHTML=`🔥${ing}<span>${ing}</span>`;
+  }
+  checkWin();
+}
+
+function checkWin(){
+  let allCorrect=currentRecipe.ingredients.every(i=>chosen.includes(i));
+  if(allCorrect){
+    completedRecipes++;
+    document.getElementById("msg").innerText=`🎉 ${currentRecipe.name} 完成！情侣大厨完美配合！`;
+    document.getElementById("dish").innerText=currentRecipe.dish+" 🍽️";
+    showHearts();
+    if(completedRecipes>=3){
+      document.getElementById("nextBtn").style.display="inline-block";
+    } else {
+      setTimeout(nextRecipe,1500);
+    }
+  }
+}
+
+function showHeart(el){
+  let heart=document.createElement("div");
+  heart.className="heart";
+  heart.style.left=el.getBoundingClientRect().left+el.offsetWidth/2+"px";
+  heart.style.top=el.getBoundingClientRect().top+"px";
+  heart.innerText="❤️";
+  document.body.appendChild(heart);
+  setTimeout(()=>heart.remove(),1000);
+}
+
+function showHearts(){
+  for(let i=0;i<5;i++){
+    let heart=document.createElement("div");
+    heart.className="heart";
+    heart.style.left=(Math.random()*window.innerWidth)+"px";
+    heart.style.top="0px";
+    heart.innerText="❤️";
+    document.body.appendChild(heart);
+    setTimeout(()=>heart.remove(),1000);
+  }
+}
+
+function goNext(){
+  window.location.href="t3.html"; // 跳转第三关
+}
+
+// 开始游戏
+startGame();
+</script>
+</body>
+</html>
+
+

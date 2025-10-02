@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>情侣厨师挑战 - 第3关 翻牌匹配</title>
+<style>
+body { margin:0; font-family:"Microsoft YaHei",sans-serif; text-align:center; background:#fffbe6; }
+h2 { color:#d35400; margin-top:10px; font-size:26px; }
+#timer, #score { font-size:20px; margin:5px; font-weight:bold; }
+#msg { font-size:22px; color:#e74c3c; min-height:40px; margin:10px; }
+#game { margin:20px auto; display:grid; grid-template-columns: repeat(4, 80px); grid-gap:12px; justify-content:center; }
+.card { width:80px; height:80px; background:#f0f0f0; border-radius:12px; display:flex; justify-content:center; align-items:center; font-size:50px; cursor:pointer; user-select:none; transition:0.4s transform, 0.3s background; transform-style: preserve-3d; }
+.card.flipped { background:#fff3e0; transform: rotateY(180deg); }
+.card.matched { background:#2ecc71; cursor:default; transform: rotateY(0deg); }
+#nextBtn { display:none; margin-top:25px; padding:12px 25px; font-size:20px; background:#27ae60; color:white; border:none; border-radius:12px; cursor:pointer; transition:0.3s; }
+#nextBtn:hover { background:#2ecc71; transform: scale(1.05); }
+</style>
+</head>
+<body>
+<h2>情侣厨师挑战 🍳 第3关 翻牌匹配</h2>
+<div id="timer">剩余时间: 60s</div>
+<div id="score">分数: 0</div>
+<div id="msg">点击翻牌找到配对！</div>
+<div id="game"></div>
+<button id="nextBtn" onclick="goNext()">进入下一关 🎉</button>
+
+<script>
+const allEmojis=[
+  "🍅","🥚","🥩","🫑","🍖","🍬","🍶","🍥",
+  "🌶️","🥔","🥕","🧅","🍳","🔪","🍴","🥄",
+  "🪑","🛋️","🛏️","🪟"
+];
+let selectedEmojis=allEmojis.slice(0,8); // 8对 = 16张
+let cards=[];
+let first=null, second=null;
+let score=0;
+let timeLeft=60;
+let matchedCount=0;
+let timerInterval=null;
+
+// 初始化牌面
+function initGame(){
+  cards=[];
+  matchedCount=0;
+  score=0;
+  document.getElementById("score").innerText="分数: "+score;
+  document.getElementById("msg").innerText="点击翻牌找到配对！";
+  document.getElementById("nextBtn").style.display="none";
+
+  // 每张牌两份
+  let temp=[...selectedEmojis,...selectedEmojis];
+  temp.sort(()=>Math.random()-0.5);
+
+  temp.forEach(e=>{
+    cards.push({emoji:e, flipped:false, matched:false});
+  });
+
+  renderCards();
+  startTimer();
+}
+
+// 绘制牌面
+function renderCards(){
+  const container=document.getElementById("game");
+  container.innerHTML="";
+  cards.forEach((c,i)=>{
+    const div=document.createElement("div");
+    div.className="card"+(c.flipped?" flipped":"")+(c.matched?" matched":"");
+    div.innerText=c.flipped||c.matched?c.emoji:"❓";
+    div.onclick=()=>flipCard(i);
+    container.appendChild(div);
+  });
+}
+
+// 翻牌逻辑
+function flipCard(index){
+  if(cards[index].flipped || cards[index].matched || second) return;
+  cards[index].flipped=true;
+  renderCards();
+
+  if(!first){
+    first=index;
+  } else {
+    second=index;
+    if(cards[first].emoji===cards[second].emoji){
+      cards[first].matched=true;
+      cards[second].matched=true;
+      matchedCount++;
+      score+=10;
+      document.getElementById("msg").innerText="🎉 配对成功！分数+"+10;
+      first=null; second=null;
+      if(matchedCount===selectedEmojis.length){
+        document.getElementById("msg").innerText="恭喜完成全部配对！🍽️";
+        document.getElementById("nextBtn").style.display="inline-block";
+        clearInterval(timerInterval);
+      }
+    } else {
+      score-=2;
+      document.getElementById("msg").innerText="❌ 不匹配！分数-2";
+      setTimeout(()=>{
+        cards[first].flipped=false;
+        cards[second].flipped=false;
+        first=null;
+        second=null;
+        renderCards();
+      },800);
+    }
+    document.getElementById("score").innerText="分数: "+score;
+  }
+}
+
+// 倒计时
+function startTimer(){
+  clearInterval(timerInterval);
+  timeLeft=60;
+  document.getElementById("timer").innerText="剩余时间: "+timeLeft+"s";
+  timerInterval=setInterval(()=>{
+    timeLeft--;
+    document.getElementById("timer").innerText="剩余时间: "+timeLeft+"s";
+    if(timeLeft<=10) document.getElementById("timer").style.color="red";
+    else document.getElementById("timer").style.color="#000";
+    if(timeLeft<=0){
+      clearInterval(timerInterval);
+      document.getElementById("msg").innerText="⏰ 时间到！游戏结束";
+      document.getElementById("game").innerHTML="";
+    }
+  },1000);
+}
+
+// 跳转下一关
+function goNext(){
+  window.location.href="t4.html";
+}
+
+initGame();
+</script>
+</body>
+</html>
+

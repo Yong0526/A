@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>情侣迷宫逃脱 - 高难度挑战版</title>
+<style>
+body { margin:0; font-family:sans-serif; background:#f0f8ff; text-align:center; }
+canvas { display:block; margin:20px auto; border:2px solid #333; touch-action:none; transition:transform 0.05s; }
+#controls { display:flex; justify-content:center; gap:10px; margin-top:10px; }
+.btn { padding:10px 15px; font-size:18px; background:#3399ff; color:white; border:none; border-radius:8px; }
+.btn:active { background:#0066cc; }
+#message { font-size:18px; margin-top:10px; min-height:28px; }
+#score { font-size:16px; margin-top:5px; }
+#timer { font-size:18px; margin-top:5px; color:red; }
+#nextBtn { display:none; margin-top:15px; padding:10px 20px; font-size:18px; background:#ff6699; color:white; border:none; border-radius:8px; }
+</style>
+</head>
+<body>
+<h2>情侣迷宫逃脱 ❤️ 高难度挑战</h2>
+<canvas id="gameCanvas" width="400" height="400"></canvas>
+<div id="controls">
+  <button class="btn" onclick="movePlayer(0,-1)">↑</button>
+  <button class="btn" onclick="movePlayer(-1,0)">←</button>
+  <button class="btn" onclick="movePlayer(1,0)">→</button>
+  <button class="btn" onclick="movePlayer(0,1)">↓</button>
+</div>
+<div id="message">小朱要找到小杨！小心陷阱、宝箱与钥匙～</div>
+<div id="score">分数: 0</div>
+<div id="timer">剩余时间: 60s</div>
+<button id="nextBtn" onclick="location.href='t2.html'">👉 进入下一关</button>
+
+<audio id="bgMusic" src="https://cdn.pixabay.com/download/audio/2022/03/15/audio_3f7a18c8ec.mp3?filename=happy-acoustic-12910.mp3" loop></audio>
+<audio id="collectSound" src="https://freesound.org/data/previews/341/341695_6261360-lq.mp3"></audio>
+<audio id="trapSound" src="https://freesound.org/data/previews/256/256113_3263906-lq.mp3"></audio>
+<audio id="winSound" src="https://freesound.org/data/previews/320/320654_5260870-lq.mp3"></audio>
+
+<script>
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+const bgMusic = document.getElementById('bgMusic');
+const collectSound = document.getElementById('collectSound');
+const trapSound = document.getElementById('trapSound');
+const winSound = document.getElementById('winSound');
+const nextBtn = document.getElementById('nextBtn');
+
+bgMusic.volume = 0.3; bgMusic.play();
+
+const tileSize = 40, mazeCols = 10, mazeRows = 10;
+// 0=空,1=墙,2=陷阱,3=爱心,4=宝箱,5=钥匙,6=动态墙/陷阱
+let maze = [
+[0,1,0,0,4,0,1,0,3,0],
+[0,1,2,1,1,0,1,0,1,0],
+[0,0,0,1,0,0,0,5,1,0],
+[0,1,1,1,0,1,1,0,1,0],
+[0,0,0,0,2,0,1,0,0,0],
+[1,1,0,1,1,0,1,1,1,0],
+[0,0,0,0,1,0,0,3,1,0],
+[0,1,1,0,1,1,1,0,1,0],
+[0,0,0,0,0,0,0,0,1,0],
+[0,1,1,1,1,1,1,0,0,0]
+];
+
+let player = {x:0, y:0}, target = {x:9, y:9}, score = 0, animating = false, tick = 0;
+let hearts = [];
+let keysCollected = 0;
+let totalKeys = 1;
+let timeLeft = 60; // 倒计时秒数
+
+// === 震动+画布抖动函数 ===
+function vibrateAndShake(intensity=1){
+    if(navigator.vibrate){
+        if(intensity===1) navigator.vibrate(100);
+        if(intensity===2) navigator.vibrate([100,50,100]);
+        if(intensity===3) navigator.vibrate([200,100,200]);
+    }
+    let duration = 300;
+    let start = performance.now();
+    function shake(now){
+        let elapsed = now - start;
+        if(elapsed < duration){
+            let dx = (Math.random() - 0.5) * intensity * 10;
+            let dy = (Math.random() - 0.5) * intensity * 10;
+            canvas.style.transform = `translate(${dx}px, ${dy}px)`;
+            requestAnimationFrame(shake);
+        } else {
+            canvas.style.transform = "";
+        }
+    }
+    requestAnimationFrame(shake);
+}
+
+// === 移动墙/陷阱动画 ===
+function toggleWallsTraps(){
+    for(let y=0;y<mazeRows;y++){
+        for(let x=0;x<mazeCols;x++){
+            if(maze[y][x]===6 && Math.random()<0.05) maze[y][x]=0; // 动态墙开关
+            else if(maze[y][x]===0 && Math.random()<0.02) maze[y][x]=6; // 新墙
+        }
+    }
+}
+
+// === 倒计时 ===
+function countdown(){
+    if(timeLeft>0){
+        timeLeft--;
+        document.getElementById('timer').innerText=`剩余时间: ${timeLeft}s`;
+    } else {
+        alert("时间到！游戏失败 😢");
+        location.reload();
+    }
+}
+setInterval(countdown,1000);
+
+function drawMaze(){
+    tick++;
+    toggleWallsTraps();
+    let gradient = ctx.createLinearGradient(0,0,canvas.width,canvas.height);
+    gradient.addColorStop(0,'#d0f0c0');
+    gradient.addColorStop(1,'#a0e0a0');
+    ctx.fillStyle = gradient;
+    ctx.fillRect(0,0,canvas.width,canvas.height);
+
+    for(let y=0;y<mazeRows;y++){
+        for(let x=0;x<mazeCols;x++){
+            let cell = maze[y][x];
+            ctx.fillStyle="#fff";
+            ctx.fillRect(x*tileSize, y*tileSize, tileSize, tileSize);
+            ctx.strokeRect(x*tileSize, y*tileSize, tileSize, tileSize);
+
+            // 绘制墙与陷阱
+            if(cell===1) ctx.fillStyle="#333";
+            else if(cell===2) ctx.fillStyle=(tick%20<10)?"#ff6666":"#ff4444";
+            else if(cell===6) ctx.fillStyle="#555"; // 动态墙/陷阱
+            ctx.fillRect(x*tileSize, y*tileSize, tileSize, tileSize);
+
+            // 道具表情
+            if(cell===3){ ctx.fillStyle="red"; ctx.font="24px sans-serif"; ctx.fillText("❤️", x*tileSize+10, y*tileSize+28);}
+            else if(cell===4){ ctx.fillStyle="orange"; ctx.font="24px sans-serif"; ctx.fillText("🎁", x*tileSize+10, y*tileSize+28);}
+            else if(cell===5){ ctx.fillStyle="gold"; ctx.font="24px sans-serif"; ctx.fillText("🔑", x*tileSize+10, y*tileSize+28);}
+        }
+    }
+
+    // 玩家小朱
+    let px = player.x*tileSize+5+Math.sin(tick/5)*2;
+    let py = player.y*tileSize+5+Math.sin(tick/5)*2;
+    ctx.fillStyle="blue";
+    ctx.fillRect(px, py, tileSize-10, tileSize-10);
+
+    // 目标小杨
+    ctx.fillStyle=(tick%30<15)?"red":"#ff4444";
+    ctx.fillRect(target.x*tileSize+5,target.y*tileSize+5,tileSize-10,tileSize-10);
+
+    // 爱心飞舞特效
+    hearts.forEach((h,i)=>{
+        h.y -= h.speed;
+        h.alpha -= 0.02;
+        ctx.fillStyle = `rgba(255,0,0,${h.alpha})`;
+        ctx.font = "20px sans-serif";
+        ctx.fillText("❤️", h.x, h.y);
+        if(h.alpha<=0) hearts.splice(i,1);
+    });
+
+    requestAnimationFrame(drawMaze);
+}
+
+function movePlayer(dx,dy){
+    if(animating) return;
+    let newX = player.x + dx, newY = player.y + dy;
+    if(newX>=0 && newX<mazeCols && newY>=0 && newY<mazeRows){
+        if(maze[newY][newX]===1 || maze[newY][newX]===6){
+            vibrateAndShake(1);
+            document.getElementById('message').innerText="撞墙啦！😅";
+            return;
+        }
+        animating=true;
+        let startX=player.x, startY=player.y, steps=5, step=0;
+        function animateStep(){
+            step++;
+            player.x = startX + dx*step/steps;
+            player.y = startY + dy*step/steps;
+            if(step<steps) requestAnimationFrame(animateStep);
+            else{
+                player.x = newX; player.y = newY; animating=false;
+                checkTile(newX,newY); checkWin();
+            }
+        }
+        animateStep();
+    }
+}
+
+function checkTile(x,y){
+    const cell = maze[y][x];
+    if(cell===2){ score-=1; trapSound.play(); document.getElementById('message').innerText=`踩到陷阱！分数: ${score} 😂`; vibrateAndShake(3);}
+    else if(cell===3){ score+=1; collectSound.play(); document.getElementById('message').innerText=`获得爱心！分数: ${score} ❤️`; maze[y][x]=0; hearts.push({x:x*tileSize+20,y:y*tileSize+20,alpha:1,speed:1.5}); vibrateAndShake(1);}
+    else if(cell===4){ let rand=Math.random(); if(rand<0.5){ score+=2; document.getElementById('message').innerText=`宝箱奖励 +2！🎁`; vibrateAndShake(1);} else{ score-=1; document.getElementById('message').innerText=`宝箱陷阱 -1！😱`; vibrateAndShake(2);} maze[y][x]=0;}
+    else if(cell===5){ score+=1; keysCollected+=1; collectSound.play(); document.getElementById('message').innerText=`获得钥匙！分数: ${score} 🔑`; maze[y][x]=0; hearts.push({x:x*tileSize+20,y:y*tileSize+20,alpha:1,speed:1.5}); vibrateAndShake(1);}
+    document.getElementById('score').innerText=`分数: ${score}`;
+}
+
+function checkWin(){
+    if(player.x===target.x && player.y===target.y){
+        if(keysCollected>=totalKeys){
+            document.getElementById('message').innerText=`成功找到小杨啦！总分: ${score} 🎉`;
+            winSound.play();
+            vibrateAndShake(2);
+            nextBtn.style.display = "inline-block"; // 显示下一关按钮
+        } else {
+            document.getElementById('message').innerText=`你还需要收集钥匙才能通关！🔑`;
+        }
+    }
+}
+
+// 键盘控制
+document.addEventListener('keydown', e=>{
+    switch(e.key){
+        case 'ArrowUp': movePlayer(0,-1); break;
+        case 'ArrowDown': movePlayer(0,1); break;
+        case 'ArrowLeft': movePlayer(-1,0); break;
+        case 'ArrowRight': movePlayer(1,0); break;
+    }
+});
+
+// 手机滑动控制
+let touchStartX=0, touchStartY=0;
+canvas.addEventListener('touchstart', e=>{
+    let t = e.touches[0]; touchStartX = t.clientX; touchStartY = t.clientY;
+});
+canvas.addEventListener('touchend', e=>{
+    let t = e.changedTouches[0];
+    let dx = t.clientX - touchStartX, dy = t.clientY - touchStartY;
+    if(Math.abs(dx) > Math.abs(dy)){
+        if(dx>20) movePlayer(1,0);
+        else if(dx<-20) movePlayer(-1,0);
+    } else {
+        if(dy>20) movePlayer(0,1);
+        else if(dy<-20) movePlayer(0,-1);
+    }
+});
+
+drawMaze();
+</script>
+</body>
+</html>
